@@ -1,0 +1,6 @@
+BEGIN;
+
+ALTER TABLE reaction
+  ALTER COLUMN status SET DEFAULT 'draft';
+
+COMMIT;
