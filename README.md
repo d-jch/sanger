@@ -128,3 +128,8 @@ to the correct credentials for your local Postgres instance.
 17BASE	ACATCCACTTTGCCTTTCTC
 2.0revprimer	AGGCGATTAAGTTGGGTA
 ```
+
+## supabase
+
+export
+DATABASE_URL='postgresql://postgres.mrkmyudwhbcqmnjykaox:1UJuHZheRr3SNOIW@aws-1-ap-south-1.pooler.supabase.com:6543/postgres'
