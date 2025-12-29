@@ -1,7 +1,7 @@
-import type { PoolClient } from "@db/postgres";
+import type { DbClient } from "../db.ts";
 
 export async function insertResultAndMarkDone(
-  client: PoolClient,
+  client: DbClient,
   reactionCode: string,
   file: {
     originalFilename: string;

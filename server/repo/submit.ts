@@ -1,4 +1,4 @@
-import type { PoolClient } from "@db/postgres";
+import type { DbClient } from "../db.ts";
 import { generateReactionCode, generateSampleCode } from "../codes.ts";
 import type { UploadListRow } from "../excel/import.ts";
 
@@ -40,7 +40,7 @@ function sampleKey(r: UploadListRow): string {
 }
 
 export async function insertExcelSubmission(
-  client: PoolClient,
+  client: DbClient,
   rows: UploadListRow[],
   opts: { userId: string; applicantName?: string },
 ): Promise<
@@ -139,7 +139,7 @@ export async function insertExcelSubmission(
 }
 
 export async function insertSingleSubmission(
-  client: PoolClient,
+  client: DbClient,
   input: SingleSubmissionInput,
 ): Promise<{ sampleCode: string; created: CreatedReaction[] }> {
   const now = new Date();

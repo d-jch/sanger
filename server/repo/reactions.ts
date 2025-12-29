@@ -1,4 +1,4 @@
-import type { PoolClient } from "@db/postgres";
+import type { DbClient } from "../db.ts";
 
 export interface ReactionListItem {
   reactionCode: string;
@@ -26,7 +26,7 @@ export interface ReactionListItem {
 }
 
 export async function listReactionsForUser(
-  client: PoolClient,
+  client: DbClient,
   opts: { userId: string; limit: number },
 ): Promise<ReactionListItem[]> {
   const res = await client.queryObject<{
@@ -113,7 +113,7 @@ export async function listReactionsForUser(
 }
 
 export async function listReactions(
-  client: PoolClient,
+  client: DbClient,
   opts: { limit: number },
 ): Promise<ReactionListItem[]> {
   const res = await client.queryObject<{
@@ -200,7 +200,7 @@ export async function listReactions(
 }
 
 export async function listReactionsByCodes(
-  client: PoolClient,
+  client: DbClient,
   reactionCodes: string[],
 ): Promise<ReactionListItem[]> {
   if (reactionCodes.length === 0) return [];
@@ -260,7 +260,7 @@ export async function listReactionsByCodes(
       ) AS latest_result_name
     FROM reaction r
     JOIN sample s ON s.id = r.sample_id
-    WHERE r.reaction_code = ANY(${reactionCodes}::text[])
+    WHERE r.reaction_code = ANY(${client.array(reactionCodes, 25)})
     ORDER BY r.created_at DESC
   `;
 
@@ -285,7 +285,7 @@ export async function listReactionsByCodes(
 }
 
 export async function findReactionOrSampleByCode(
-  client: PoolClient,
+  client: DbClient,
   code: string,
 ): Promise<
   { kind: "reaction"; reactionCode: string } | {

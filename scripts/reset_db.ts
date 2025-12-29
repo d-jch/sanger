@@ -1,4 +1,4 @@
-import { Pool } from "@db/postgres";
+import postgres from "postgres";
 
 const DATABASE_URL = Deno.env.get("DATABASE_URL");
 if (!DATABASE_URL) {
@@ -6,27 +6,21 @@ if (!DATABASE_URL) {
   Deno.exit(1);
 }
 
+const DATABASE_URL_REQUIRED = DATABASE_URL;
+
 async function main() {
-  const pool = new Pool(DATABASE_URL, 1, true);
-  const client = await pool.connect();
   try {
+    const sql = postgres(DATABASE_URL_REQUIRED, { max: 1 });
     // Reset everything in public schema (tables, types, etc.)
-    await client.queryArray("BEGIN");
-    await client.queryArray("DROP SCHEMA IF EXISTS public CASCADE");
-    await client.queryArray("CREATE SCHEMA public");
-    await client.queryArray("GRANT ALL ON SCHEMA public TO public");
-    await client.queryArray("COMMIT");
+    await sql.begin(async (tx) => {
+      await tx`DROP SCHEMA IF EXISTS public CASCADE`;
+      await tx`CREATE SCHEMA public`;
+      await tx`GRANT ALL ON SCHEMA public TO public`;
+    });
+    await sql.end();
     console.log("Reset database schema: public");
   } catch (err) {
-    try {
-      await client.queryArray("ROLLBACK");
-    } catch {
-      // ignore
-    }
     throw err;
-  } finally {
-    client.release();
-    await pool.end();
   }
 }
 

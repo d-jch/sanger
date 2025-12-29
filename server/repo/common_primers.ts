@@ -1,4 +1,4 @@
-import type { PoolClient } from "@db/postgres";
+import type { DbClient } from "../db.ts";
 
 export type CommonPrimer = {
   id: string;
@@ -7,7 +7,7 @@ export type CommonPrimer = {
 };
 
 export async function listCommonPrimers(
-  client: PoolClient,
+  client: DbClient,
 ): Promise<CommonPrimer[]> {
   const res = await client.queryObject<CommonPrimer>`
     SELECT id::text as id, name, sequence
@@ -18,7 +18,7 @@ export async function listCommonPrimers(
 }
 
 export async function getCommonPrimersByNames(
-  client: PoolClient,
+  client: DbClient,
   names: string[],
 ): Promise<CommonPrimer[]> {
   const cleaned = Array.from(
@@ -29,13 +29,13 @@ export async function getCommonPrimersByNames(
   const res = await client.queryObject<CommonPrimer>`
     SELECT id::text as id, name, sequence
     FROM common_primer
-    WHERE name = ANY(${cleaned}::text[])
+    WHERE name = ANY(${client.array(cleaned, 25)})
   `;
   return res.rows;
 }
 
 export async function upsertCommonPrimer(
-  client: PoolClient,
+  client: DbClient,
   input: {
     name: string;
     sequence: string;
@@ -53,7 +53,7 @@ export async function upsertCommonPrimer(
   `;
 }
 
-export async function countCommonPrimers(client: PoolClient): Promise<number> {
+export async function countCommonPrimers(client: DbClient): Promise<number> {
   const res = await client.queryObject<{ count: string }>`
     SELECT COUNT(*)::text as count FROM common_primer
   `;

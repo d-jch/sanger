@@ -22,7 +22,7 @@
   ],
   "imports": {
     "@/": "./",
-    "@db/postgres": "jsr:@db/postgres@^0.19.5",
+    "postgres": "npm:postgres@^3.4.7",
     "fresh": "jsr:@fresh/core@^2.2.0",
     "preact": "npm:preact@^10.27.2",
     "@preact/signals": "npm:@preact/signals@^2.5.0",

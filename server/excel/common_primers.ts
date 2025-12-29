@@ -1,5 +1,5 @@
 import * as XLSX from "xlsx";
-import type { PoolClient } from "@db/postgres";
+import type { DbClient } from "../db.ts";
 import { upsertCommonPrimer } from "../repo/common_primers.ts";
 
 function asString(value: unknown): string {
@@ -8,7 +8,7 @@ function asString(value: unknown): string {
 }
 
 export async function seedCommonPrimersFromTemplateOnce(
-  client: PoolClient,
+  client: DbClient,
   templatePath: string,
 ): Promise<
   { insertedOrUpdated: number } | { skipped: true } | { error: string }

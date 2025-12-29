@@ -1,4 +1,4 @@
-import type { PoolClient } from "@db/postgres";
+import type { DbClient } from "../db.ts";
 import { generateReactionCode } from "../codes.ts";
 
 export interface SampleWithReactions {
@@ -46,7 +46,7 @@ export interface SampleDetail {
 }
 
 export async function listSamplesWithReactions(
-  client: PoolClient,
+  client: DbClient,
   opts: { limitSamples: number; userId: string },
 ): Promise<SampleWithReactions[]> {
   const samples = await client.queryObject<{
@@ -82,7 +82,7 @@ export async function listSamplesWithReactions(
   }>`
     SELECT sample_id, reaction_code, primer_name, primer_type, submitted_at, completed_at
     FROM reaction
-    WHERE sample_id = ANY(${sampleIds}::uuid[])
+    WHERE sample_id = ANY(${client.array(sampleIds, 2950)})
     ORDER BY created_at ASC
   `;
 
@@ -118,7 +118,7 @@ export async function listSamplesWithReactions(
 }
 
 export async function getSampleDetail(
-  client: PoolClient,
+  client: DbClient,
   input: { sampleCode: string; userId: string },
 ): Promise<SampleDetail | null> {
   const s = await client.queryObject<{
@@ -210,7 +210,7 @@ export async function getSampleDetail(
 }
 
 export async function isSampleFullyDraft(
-  client: PoolClient,
+  client: DbClient,
   input: { sampleCode: string; userId: string },
 ): Promise<boolean> {
   const res = await client.queryObject<{ non_draft: number }>`
@@ -225,7 +225,7 @@ export async function isSampleFullyDraft(
 }
 
 export async function updateSampleDraft(
-  client: PoolClient,
+  client: DbClient,
   input: { sampleCode: string; userId: string },
   patch: {
     sampleName: string;
@@ -445,7 +445,7 @@ export async function updateSampleDraft(
 }
 
 export async function deleteSampleDraft(
-  client: PoolClient,
+  client: DbClient,
   input: { sampleCode: string; userId: string },
 ): Promise<{ ok: true } | { ok: false; reason: "not_found" | "not_draft" }> {
   await client.queryArray("BEGIN");
@@ -483,7 +483,7 @@ export async function deleteSampleDraft(
 }
 
 export async function submitSamples(
-  client: PoolClient,
+  client: DbClient,
   input: { sampleCodes: string[]; userId: string },
 ): Promise<{ updatedReactions: number }> {
   if (input.sampleCodes.length === 0) return { updatedReactions: 0 };
@@ -494,7 +494,7 @@ export async function submitSamples(
         submitted_at = COALESCE(r.submitted_at, now())
       FROM sample s
       WHERE r.sample_id = s.id
-        AND s.sample_code = ANY(${input.sampleCodes}::text[])
+        AND s.sample_code = ANY(${client.array(input.sampleCodes, 25)})
         AND s.user_id = ${input.userId}
         AND r.submitted_at IS NULL
       RETURNING 1
@@ -506,7 +506,7 @@ export async function submitSamples(
 }
 
 export async function listSubmittedSamplesForTechnician(
-  client: PoolClient,
+  client: DbClient,
   opts: { limitSamples: number },
 ): Promise<SampleWithReactions[]> {
   const samples = await client.queryObject<{
@@ -543,7 +543,7 @@ export async function listSubmittedSamplesForTechnician(
   }>`
     SELECT sample_id, reaction_code, primer_name, primer_type, submitted_at, completed_at
     FROM reaction
-    WHERE sample_id = ANY(${sampleIds}::uuid[])
+    WHERE sample_id = ANY(${client.array(sampleIds, 2950)})
     ORDER BY created_at ASC
   `;
 

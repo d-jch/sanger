@@ -1,4 +1,4 @@
-import { Pool } from "@db/postgres";
+import postgres from "postgres";
 import { join } from "jsr:@std/path@^1.1.4/join";
 
 const DATABASE_URL = Deno.env.get("DATABASE_URL");
@@ -7,20 +7,17 @@ if (!DATABASE_URL) {
   Deno.exit(1);
 }
 
+const DATABASE_URL_REQUIRED = DATABASE_URL;
+
 const MIGRATIONS_DIR = join(Deno.cwd(), "db", "migrations");
 
-async function ensureSchemaMigrationsTable(pool: Pool) {
-  const client = await pool.connect();
-  try {
-    await client.queryObject`
-      CREATE TABLE IF NOT EXISTS schema_migrations (
-        name TEXT PRIMARY KEY,
-        applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
-      )
-    `;
-  } finally {
-    client.release();
-  }
+async function ensureSchemaMigrationsTable(sql: postgres.Sql) {
+  await sql`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      name TEXT PRIMARY KEY,
+      applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    )
+  `;
 }
 
 function isSqlFile(name: string): boolean {
@@ -36,62 +33,46 @@ async function listMigrations(): Promise<string[]> {
   return names;
 }
 
-async function getApplied(pool: Pool): Promise<Set<string>> {
-  const client = await pool.connect();
-  try {
-    const res = await client.queryObject<{ name: string }>`
-      SELECT name FROM schema_migrations
-    `;
-    return new Set(res.rows.map((r) => r.name));
-  } finally {
-    client.release();
-  }
+async function getApplied(sql: postgres.Sql): Promise<Set<string>> {
+  const rows = await sql<{ name: string }[]>`
+    SELECT name FROM schema_migrations
+  `;
+  return new Set(rows.map((r) => r.name));
 }
 
-async function applyMigration(pool: Pool, name: string) {
+async function applyMigration(sql: postgres.Sql, name: string) {
   const sqlPath = join(MIGRATIONS_DIR, name);
-  const sql = await Deno.readTextFile(sqlPath);
+  const migrationSql = await Deno.readTextFile(sqlPath);
 
-  const client = await pool.connect();
-  try {
-    await client.queryArray("BEGIN");
-    await client.queryArray(sql);
-    await client.queryObject`
+  await sql.begin(async (tx) => {
+    await tx.unsafe(migrationSql);
+    await tx`
       INSERT INTO schema_migrations(name) VALUES (${name})
     `;
-    await client.queryArray("COMMIT");
-    console.log(`Applied ${name}`);
-  } catch (err) {
-    try {
-      await client.queryArray("ROLLBACK");
-    } catch {
-      // ignore
-    }
-    throw err;
-  } finally {
-    client.release();
-  }
+  });
+
+  console.log(`Applied ${name}`);
 }
 
 async function main() {
-  const pool = new Pool(DATABASE_URL, 5, true);
+  const sql = postgres(DATABASE_URL_REQUIRED, { max: 5 });
 
-  await ensureSchemaMigrationsTable(pool);
-  const applied = await getApplied(pool);
+  await ensureSchemaMigrationsTable(sql);
+  const applied = await getApplied(sql);
   const migrations = await listMigrations();
 
   const pending = migrations.filter((m) => !applied.has(m));
   if (pending.length === 0) {
     console.log("No pending migrations");
-    await pool.end();
+    await sql.end();
     return;
   }
 
   for (const m of pending) {
-    await applyMigration(pool, m);
+    await applyMigration(sql, m);
   }
 
-  await pool.end();
+  await sql.end();
 }
 
 if (import.meta.main) {
